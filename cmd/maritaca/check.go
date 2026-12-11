@@ -71,15 +71,20 @@ func unify(want, found *mtype, at token) {
 }
 
 var (
-	integerType = named("Inteiro")
-	textType    = named("Texto")
-	boolType    = named("Logico")
-	unitType    = named("Unidade")
+	integerType = named("Integer")
+	textType    = named("Text")
+	boolType    = named("Bool")
+	unitType    = named("Unit")
 )
 
-func listType(t *mtype) *mtype   { return named("Lista", t) }
-func actionType(t *mtype) *mtype { return named("Acao", t) }
-func fn(args ...*mtype) *mtype   { return named("Funcao", args...) }
+func listType(t *mtype) *mtype   { return named("List", t) }
+func actionType(t *mtype) *mtype { return named("Action", t) }
+func fn(args ...*mtype) *mtype   { return named("Function", args...) }
+
+var typeAliases = map[string]string{
+	"Inteiro": "Integer", "Texto": "Text", "Logico": "Bool", "Unidade": "Unit",
+	"Lista": "List", "Acao": "Action", "Funcao": "Function",
+}
 
 type builtin struct {
 	code string
@@ -87,17 +92,30 @@ type builtin struct {
 }
 
 var prelude = map[string]builtin{
-	"mapa":       {"mapa", func() *mtype { a, b := variable(), variable(); return fn(listType(a), fn(a, b), listType(b)) }},
-	"filtra":     {"filtra", func() *mtype { a := variable(); return fn(listType(a), fn(a, boolType), listType(a)) }},
-	"dobra":      {"dobra", func() *mtype { a, b := variable(), variable(); return fn(listType(a), b, fn(b, a, b), b) }},
-	"junta":      {"junta", func() *mtype { return fn(listType(textType), textType, textType) }},
-	"Acao.valor": {"valor", func() *mtype { a := variable(); return fn(a, actionType(a)) }},
-	"Acao.encadeia": {"encadeia", func() *mtype {
+	"map":         {"mapa", func() *mtype { a, b := variable(), variable(); return fn(listType(a), fn(a, b), listType(b)) }},
+	"filter":      {"filtra", func() *mtype { a := variable(); return fn(listType(a), fn(a, boolType), listType(a)) }},
+	"fold":        {"dobra", func() *mtype { a, b := variable(), variable(); return fn(listType(a), b, fn(b, a, b), b) }},
+	"join":        {"junta", func() *mtype { return fn(listType(textType), textType, textType) }},
+	"Action.pure": {"valor", func() *mtype { a := variable(); return fn(a, actionType(a)) }},
+	"Action.andThen": {"encadeia", func() *mtype {
 		a, b := variable(), variable()
 		return fn(actionType(a), fn(a, actionType(b)), actionType(b))
 	}},
-	"Terminal.argumentos": {"argumentos", func() *mtype { return fn(actionType(listType(textType))) }},
-	"Terminal.escreva":    {"escreva", func() *mtype { return fn(textType, actionType(unitType)) }},
+	"Terminal.arguments": {"argumentos", func() *mtype { return fn(actionType(listType(textType))) }},
+	"Terminal.writeLine": {"escreva", func() *mtype { return fn(textType, actionType(unitType)) }},
+}
+
+var builtinAliases = map[string]string{
+	"mapa": "map", "filtra": "filter", "dobra": "fold", "junta": "join",
+	"Acao.valor": "Action.pure", "Acao.encadeia": "Action.andThen",
+	"Terminal.argumentos": "Terminal.arguments", "Terminal.escreva": "Terminal.writeLine",
+}
+
+func canonicalName(name string, aliases map[string]string) string {
+	if canonical := aliases[name]; canonical != "" {
+		return canonical
+	}
+	return name
 }
 
 type typedConstructor struct {
@@ -121,13 +139,13 @@ func capitalized(name string) bool {
 	return unicode.IsUpper(first)
 }
 func (c *checker) annotation(m *module, a annotation) *mtype {
-	name := m.resolve(a.at, typeCategory)
+	name := canonicalName(m.resolve(a.at, typeCategory), typeAliases)
 	count, ok := c.arity[name]
 	if !ok {
 		fail(a.at, "Unknown type: %s.", a.at.text)
 	}
 	if count == -1 && len(a.args) == 0 {
-		fail(a.at, "Funcao requires at least a return type.")
+		fail(a.at, "%s requires at least a return type.", a.at.text)
 	}
 	if count >= 0 && len(a.args) != count {
 		fail(a.at, "%s expects %d type argument(s).", a.at.text, count)
@@ -164,11 +182,11 @@ func scope(outer map[string]*mtype, names []token, types []*mtype) map[string]*m
 	return env
 }
 func check(p *project) *mtype {
-	c := &checker{arity: map[string]int{"Inteiro": 0, "Texto": 0, "Logico": 0, "Unidade": 0, "Lista": 1, "Acao": 1, "Funcao": -1},
+	c := &checker{arity: map[string]int{"Integer": 0, "Text": 0, "Bool": 0, "Unit": 0, "List": 1, "Action": 1, "Function": -1},
 		values: map[string]*mtype{}, variants: map[string][]string{}, constructors: map[string]typedConstructor{}}
 	for _, m := range p.modules {
 		for _, v := range m.variants {
-			_, reserved := c.arity[v.at.text]
+			_, reserved := c.arity[canonicalName(v.at.text, typeAliases)]
 			if reserved || !capitalized(v.at.text) {
 				fail(v.at, "Use a unique type name beginning with an uppercase letter.")
 			}
@@ -193,7 +211,7 @@ func check(p *project) *mtype {
 			}
 		}
 		for _, f := range m.functions {
-			if _, reserved := prelude[f.at.text]; reserved {
+			if _, reserved := prelude[canonicalName(f.at.text, builtinAliases)]; reserved {
 				fail(f.at, "Name unavailable: %s.", f.at.text)
 			}
 			_, types := c.signature(m, f.params)
@@ -216,9 +234,9 @@ func check(p *project) *mtype {
 	}
 	for _, e := range c.equalities {
 		switch resolve(e.typ).name {
-		case "Inteiro", "Texto", "Logico":
+		case "Integer", "Text", "Bool":
 		default:
-			fail(e.at, "Equality supports Inteiro, Texto and Logico values.")
+			fail(e.at, "Equality supports Integer, Text and Bool values.")
 		}
 	}
 	return resolve(t)
@@ -242,7 +260,9 @@ func (c *checker) expression(m *module, x *expression, env map[string]*mtype) *m
 		if t := c.values[x.key]; t != nil {
 			return t
 		}
-		if entry, ok := prelude[x.key]; ok {
+		key := canonicalName(x.key, builtinAliases)
+		if entry, ok := prelude[key]; ok {
+			x.key = key
 			return entry.typ()
 		}
 		fail(x.at, "Unknown name: %s.", x.at.text)
@@ -269,7 +289,7 @@ func (c *checker) expression(m *module, x *expression, env map[string]*mtype) *m
 		return fn(append(params, c.expression(m, x.first, scope(env, x.params, params)))...)
 	case "call":
 		t := resolve(eval(x.first))
-		if t.name == "Funcao" {
+		if t.name == "Function" {
 			n := len(t.args) - 1
 			if n != len(x.items) {
 				fail(x.at, "Expected %d argument(s), got %d.", n, len(x.items))

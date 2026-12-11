@@ -1,7 +1,0 @@
-module bando.sinais
-
-export tipo Sinal = Contato(texto: Texto) | Alarme | Silencio
-
-export fun reconhece(palavra: Texto) -> Sinal =
-  se palavra == "alarme" entao Alarme
-  senao se palavra == "silencio" entao Silencio senao Contato(palavra)

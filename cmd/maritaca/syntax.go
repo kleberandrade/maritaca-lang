@@ -25,9 +25,11 @@ func (d diagnostic) Error() string {
 func fail(at token, format string, args ...any) { panic(diagnostic{at, fmt.Sprintf(format, args...)}) }
 
 var lexeme = regexp.MustCompile(`^( +|#.*|"(?:[^"\\\r\n]|\\.)*"|[0-9]+|[\pL_][\pL\pN_]*|\|>|->|\+\+|==|!=|<=|>=|[|=+*()/,.:<>\[\]-])`)
-var reserved = map[string]bool{
-	"tipo": true, "fun": true, "escolha": true, "se": true, "entao": true, "senao": true,
-	"verdadeiro": true, "falso": true, "module": true, "import": true, "as": true, "export": true,
+var keywords = map[string]string{
+	"type": "type", "fn": "fn", "match": "match", "if": "if", "then": "then", "else": "else",
+	"true": "true", "false": "false", "module": "module", "import": "import", "as": "as", "export": "export",
+	"tipo": "type", "fun": "fn", "escolha": "match", "se": "if", "entao": "then", "senao": "else",
+	"verdadeiro": "true", "falso": "false",
 }
 
 func lex(source, file string) []token {
@@ -80,7 +82,9 @@ func lex(source, file string) []token {
 				t.kind = "string"
 			case text[0] >= '0' && text[0] <= '9':
 				t.kind = "number"
-			case !reserved[text] && (text[0] == '_' || text[0] > 127 || ('a' <= text[0] && text[0] <= 'z') || ('A' <= text[0] && text[0] <= 'Z')):
+			case keywords[text] != "":
+				t.kind = keywords[text]
+			case text[0] == '_' || text[0] > 127 || ('a' <= text[0] && text[0] <= 'z') || ('A' <= text[0] && text[0] <= 'Z'):
 				t.kind = "name"
 			}
 			switch text {
@@ -294,12 +298,12 @@ func parse(source, file string) syntax {
 	}
 	for {
 		exported, yes := p.take("export")
-		if p.accept("tipo") {
+		if p.accept("type") {
 			s.variants = append(s.variants, p.variant(yes))
 			continue
 		}
-		if p.peek(0).kind == "fun" && p.peek(1).kind == "name" {
-			p.need("fun")
+		if p.peek(0).kind == "fn" && p.peek(1).kind == "name" {
+			p.need("fn")
 			s.functions = append(s.functions, p.function(yes))
 			continue
 		}
@@ -405,8 +409,8 @@ func (p *parser) primary() *expression {
 		return integer(t, t.text)
 	case "string":
 		return &expression{at: t, kind: "literal", literal: decodeString(t)}
-	case "verdadeiro", "falso":
-		return &expression{at: t, kind: "literal", literal: t.kind == "verdadeiro"}
+	case "true", "false":
+		return &expression{at: t, kind: "literal", literal: t.kind == "true"}
 	case "-":
 		if n, ok := p.take("number"); ok {
 			return integer(t, "-"+n.text)
@@ -418,21 +422,21 @@ func (p *parser) primary() *expression {
 		x := p.expr(1, true)
 		p.need(")")
 		return x
-	case "fun":
+	case "fn":
 		p.need("(")
 		params := separated(p, ")", func() token { return p.need("name") })
 		p.need("->")
 		return &expression{at: t, kind: "lambda", params: params, first: p.expr(1, false)}
-	case "se":
+	case "if":
 		test := p.expr(1, false)
-		p.need("entao")
+		p.need("then")
 		yes := p.body(false)
-		if p.peek(0).kind == "line" && p.peek(1).kind == "senao" {
+		if p.peek(0).kind == "line" && p.peek(1).kind == "else" {
 			p.need("line")
 		}
-		p.need("senao")
+		p.need("else")
 		return &expression{at: t, kind: "if", first: test, second: yes, third: p.body(false)}
-	case "escolha":
+	case "match":
 		x := &expression{at: t, kind: "match", first: p.expr(1, false)}
 		p.need("line")
 		p.need("indent")

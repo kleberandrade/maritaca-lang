@@ -11,7 +11,7 @@ import (
 )
 
 var moduleName = regexp.MustCompile(`^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$`)
-var preludeNamespaces = map[string]bool{"Acao": true, "Terminal": true}
+var preludeNamespaces = map[string]bool{"Action": true, "Acao": true, "Terminal": true}
 
 type symbol struct {
 	key    string

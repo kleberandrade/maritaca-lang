@@ -1,0 +1,13 @@
+module main
+
+import flock.signals as Signals
+import flock.responses as Responses
+
+fn printCalls(words: List<Text>) -> Action<Unit> =
+  words
+    |> map(Signals.recognize)
+    |> map(Responses.describe)
+    |> join("\n")
+    |> Terminal.writeLine
+
+Terminal.arguments() |> Action.andThen(printCalls)

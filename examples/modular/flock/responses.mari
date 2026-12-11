@@ -1,0 +1,11 @@
+module flock.responses
+
+import flock.signals as Signals
+
+fn contact(message: Text) -> Text = "Heard: " ++ message
+
+export fn describe(signal: Signals.Signal) -> Text =
+  match signal
+    Signals.Contact(message) -> contact(message)
+    Signals.Alarm            -> "Back to the perch!"
+    Signals.Silence          -> "..."

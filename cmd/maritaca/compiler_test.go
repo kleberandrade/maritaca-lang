@@ -50,7 +50,7 @@ func sourceFile(t *testing.T, dir, name, source string) string {
 }
 func fixture(t *testing.T, parts ...string) string {
 	t.Helper()
-	parts = append([]string{"..", "..", "exemplos"}, parts...)
+	parts = append([]string{"..", "..", "examples"}, parts...)
 	path, err := filepath.Abs(filepath.Join(parts...))
 	if err != nil {
 		t.Fatal(err)
@@ -80,14 +80,14 @@ func TestStandaloneProgram(t *testing.T) {
 		path []string
 		want string
 	}{
-		{"single", []string{"chamados.mari"}, "Ouvi: Olá\nVoltem ao poleiro!\n...\n"},
-		{"modular", []string{"modular", "main.mari"}, "Heard: Olá\nBack to the perch!\n...\n"},
+		{"single", []string{"calls.mari"}, "Heard: Café\nBack to the perch!\n...\n"},
+		{"modular", []string{"modular", "main.mari"}, "Heard: Café\nBack to the perch!\n...\n"},
 	}
 	for _, tt := range cases {
 		t.Run(tt.name, func(t *testing.T) {
 			binary := filepath.Join(dir, tt.name+exeSuffix())
 			command(t, dir, "compile", fixture(t, tt.path...), "--output", binary)
-			out, err := runProgram(t, binary, "Olá", "alarme", "silencio")
+			out, err := runProgram(t, binary, "Café", "alarm", "silence")
 			if err != nil || out != tt.want {
 				t.Fatalf("%v: %q", err, out)
 			}
@@ -127,6 +127,25 @@ fun prefixa(prefixo: Texto) -> Funcao<Mensagem, Texto> =
 	}
 }
 
+func TestEnglishStandardLibrary(t *testing.T) {
+	dir := t.TempDir()
+	file := sourceFile(t, dir, "main.mari", `fn keep(value: Integer) -> Bool =
+  if value >= 2 then true else false
+
+fn report(total: Integer) -> Action<Unit> =
+  if total == 5 then Terminal.writeLine("ok") else Terminal.writeLine("wrong")
+
+[1, 2, 3]
+  |> filter(keep)
+  |> fold(0, fn(sum, item) -> sum + item)
+  |> Action.pure
+  |> Action.andThen(report)
+`)
+	if out := command(t, dir, "run", file); out != "ok\n" {
+		t.Fatal(out)
+	}
+}
+
 func TestModuleDiagnostics(t *testing.T) {
 	dir := t.TempDir()
 	module := sourceFile(t, dir, "dep.mari", "module dep\nfun value() -> Texto = \"private\"\n")
@@ -139,7 +158,7 @@ func TestModuleDiagnostics(t *testing.T) {
 	}
 	file := sourceFile(t, dir, "main.mari", "module main\nimport dep\n")
 	sourceFile(t, dir, "dep.mari", "module dep\nexport fun value() -> Texto = 42\n")
-	output := requireError(t, "Expected Texto, found Inteiro.", exec.Command(compiler, "check", file))
+	output := requireError(t, "Expected Text, found Integer.", exec.Command(compiler, "check", file))
 	if !strings.Contains(output, filepath.Base(module)+":2:") {
 		t.Fatal(output)
 	}
@@ -167,7 +186,7 @@ export fun mensagem() -> Texto =
 
 func TestIntegerOverflow(t *testing.T) {
 	file := sourceFile(t, t.TempDir(), "main.mari", "(-9223372036854775808) * -1\n")
-	requireError(t, "Result exceeds the Inteiro range", exec.Command(compiler, "run", file))
+	requireError(t, "Result exceeds the Integer range", exec.Command(compiler, "run", file))
 }
 
 func TestExhaustivenessPreservesOutput(t *testing.T) {

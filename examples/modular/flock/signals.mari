@@ -1,0 +1,7 @@
+module flock.signals
+
+export type Signal = Contact(message: Text) | Alarm | Silence
+
+export fn recognize(word: Text) -> Signal =
+  if word == "alarm" then Alarm
+  else if word == "silence" then Silence else Contact(word)

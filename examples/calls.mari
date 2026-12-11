@@ -1,0 +1,24 @@
+type Call =
+  | Contact(message: Text)
+  | Alarm
+  | Silence
+
+fn recognize(word: Text) -> Call =
+  if word == "alarm" then Alarm
+  else if word == "silence" then Silence else Contact(word)
+
+fn describe(call: Call) -> Text =
+  match call
+    Contact(message) -> "Heard: " ++ message
+    Alarm            -> "Back to the perch!"
+    Silence          -> "..."
+
+fn printCalls(words: List<Text>) -> Action<Unit> =
+  words
+    |> map(recognize)
+    |> map(describe)
+    |> join("\n")
+    |> Terminal.writeLine
+
+Terminal.arguments()
+  |> Action.andThen(printCalls)
