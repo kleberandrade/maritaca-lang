@@ -68,8 +68,9 @@ jobs:
           mkdir -p dist
           go build -trimpath -o "dist/$BINARY" ./cmd/maritaca
           "./dist/$BINARY" --help
+          cp "$(go env GOROOT)/LICENSE" dist/GO-LICENSE
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: maritaca-${{ matrix.target }}
-          path: dist/${{ matrix.binary }}
+          path: dist/
           if-no-files-found: error

@@ -4,7 +4,7 @@ Maritaca is a statically typed functional programming language with Portuguese c
 
 ## Get the compiler
 
-Download the binary for your system from a successful [Build and test run](https://github.com/kleberandrade/maritaca-lang/actions/workflows/ci.yml). To build Maritaca itself from source with Go 1.25 or later:
+Download the artifact for your system from a successful [Build and test run](https://github.com/kleberandrade/maritaca-lang/actions/workflows/ci.yml). After extracting it on macOS or Linux, run `chmod +x maritaca` and place it on your PATH. To build Maritaca itself from source with Go 1.25 or later:
 
 ```sh
 go install ./cmd/maritaca
