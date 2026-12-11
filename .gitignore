@@ -1,8 +1,6 @@
+/maritaca
+/maritaca.exe
+/dist/
+/node_modules/
 __pycache__/
 *.pyc
-build/
-dist/
-*.egg-info/
-.venv/
-
-node_modules/

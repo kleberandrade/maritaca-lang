@@ -6,25 +6,70 @@ permissions:
   contents: read
 
 jobs:
+  commits:
+    name: Conventional Commits
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_type == 'branch')
+    runs-on: ubuntu-24.04
+    env:
+      HUSKY: "0"
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - name: Check commit messages
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BASE: ${{ github.event.before }}
+          PUSH_HEAD: ${{ github.sha }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -eu
+          from="${PR_BASE:-$PUSH_BASE}"
+          to="${PR_HEAD:-$PUSH_HEAD}"
+          if [ "$from" = "0000000000000000000000000000000000000000" ]; then
+            from="$(git merge-base "$to" "origin/$DEFAULT_BRANCH")"
+          fi
+          npm run commitlint -- --from "$from" --to "$to" --verbose
+
   native:
     name: Native (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15, windows-2025]
+        include:
+          - { os: ubuntu-24.04, target: linux-amd64, binary: maritaca }
+          - { os: macos-15, target: darwin-arm64, binary: maritaca }
+          - { os: windows-2025, target: windows-amd64, binary: maritaca.exe }
     runs-on: ${{ matrix.os }}
     env:
-      PYTHONUTF8: "1"
+      CGO_ENABLED: "0"
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v7.1.0
+      - uses: actions/setup-go@v7.1.0
         with:
-          python-version: "3.10"
-      - name: Install the command-line compiler
-        run: python -m pip install .
-      - name: Check the installed command
-        run: maritaca --help
-      - name: Test native compiler and modular executable
-        run: python -m unittest discover -s testes -v
+          go-version-file: go.mod
+          cache: false
+      - name: Test the compiler and run generated executables
+        run: go test ./... -v
+      - name: Build the standalone compiler
+        shell: bash
+        env:
+          BINARY: ${{ matrix.binary }}
+        run: |
+          mkdir -p dist
+          go build -trimpath -o "dist/$BINARY" ./cmd/maritaca
+          "./dist/$BINARY" --help
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: maritaca-${{ matrix.target }}
+          path: dist/${{ matrix.binary }}
+          if-no-files-found: error

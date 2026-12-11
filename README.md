@@ -1,27 +1,30 @@
 # Maritaca
 
-Maritaca is a statically typed functional programming language with Portuguese core syntax and an English compiler interface. It compiles a project of one or more `.mari` files into one native executable through C11. The executable runs without Python on the platform it was built for.
+Maritaca is a statically typed functional programming language with Portuguese core syntax and an English compiler interface. Its standalone compiler is written in Go and translates a project of one or more `.mari` files into a single native executable through C11.
 
-## Install and build
+## Get the compiler
 
-You need Python 3.10 or newer and a C11 toolchain. On macOS and Linux, the compiler uses `cc` by default. On Windows it uses `clang` with the Visual Studio C++ build tools and Windows SDK. Set `CC` to select a different compiler. For MinGW GCC, use `CC="gcc -municode"` for the Unicode entry point.
+Download the binary for your system from a successful [Build and test run](https://github.com/kleberandrade/maritaca-lang/actions/workflows/ci.yml). To build Maritaca itself from source with Go 1.25 or later:
 
 ```sh
-python -m pip install .
+go install ./cmd/maritaca
+```
+
+Put Go's binary directory on your PATH. To compile a Maritaca program, you need a C11 toolchain on the build machine. Maritaca uses `cc` by default on macOS and Linux, and `clang` with the Visual Studio C++ tools and Windows SDK on Windows. Override the command with `CC`. For MinGW GCC, set `CC` to `gcc -municode` for the Unicode entry point.
+
+```sh
 maritaca check exemplos/modular/main.mari
 maritaca compile exemplos/modular/main.mari --output flock
 ./flock "Found it" alarme silencio
 ```
 
-The last command is `.\flock.exe "Found it" alarme silencio` in PowerShell. Maritaca adds the `.exe` suffix on Windows.
+In PowerShell the last command is `.\flock.exe "Found it" alarme silencio`. Maritaca adds `.exe` on Windows. The generated executable runs directly on its target without Go, Node.js, or a C toolchain.
 
 ```text
 Heard: Found it
 Back to the perch!
 ...
 ```
-
-From a source checkout, you can also use `python -m maritaca` in place of the installed `maritaca` command. The CLI supports three commands:
 
 | Command | Result |
 | --- | --- |
@@ -78,10 +81,8 @@ Values and lists are immutable. Core types include signed 64-bit `Inteiro`, `Tex
 
 Recursion uses the native stack. Allocated values are reclaimed at process exit.
 
-## Test
+## Contribute
 
-```sh
-python -m unittest discover -s testes -v
-```
+Run `go test ./... -v` with a C11 toolchain to test the compiler and generated executables. GitHub Actions runs these tests on Linux, macOS, and Windows and publishes the standalone compiler as a build artifact for each target.
 
-GitHub Actions runs the test suite on Linux, macOS, and Windows. The tests build and execute native programs, including a project with transitive imports.
+For Git hooks, use Node.js 22.12 or later and run `npm ci`. This installs Husky's `commit-msg` hook. Use [Conventional Commits](https://www.conventionalcommits.org/), such as `feat(compiler): add a new expression` or `fix(modules): report missing aliases`. CI also checks commit messages on branch pushes and pull requests. Node.js is only used for contributor tooling.
