@@ -1,0 +1,13 @@
+module main
+
+import bando.sinais as Sinais
+import bando.respostas as Respostas
+
+fun imprime(palavras: Lista<Texto>) -> Acao<Unidade> =
+  palavras
+    |> mapa(Sinais.reconhece)
+    |> mapa(Respostas.mensagem)
+    |> junta("\n")
+    |> Terminal.escreva
+
+Terminal.argumentos() |> Acao.encadeia(imprime)

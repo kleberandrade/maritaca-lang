@@ -1,0 +1,24 @@
+tipo Chamado =
+  | Contato(texto: Texto)
+  | Alarme
+  | Silencio
+
+fun chamado(palavra: Texto) -> Chamado =
+  se palavra == "alarme" entao Alarme
+  senao se palavra == "silencio" entao Silencio senao Contato(palavra)
+
+fun resposta(mensagem: Chamado) -> Texto =
+  escolha mensagem
+    Contato(texto) -> "Ouvi: " ++ texto
+    Alarme        -> "Voltem ao poleiro!"
+    Silencio      -> "..."
+
+fun imprime(palavras: Lista<Texto>) -> Acao<Unidade> =
+  palavras
+    |> mapa(chamado)
+    |> mapa(resposta)
+    |> junta("\n")
+    |> Terminal.escreva
+
+Terminal.argumentos()
+  |> Acao.encadeia(imprime)

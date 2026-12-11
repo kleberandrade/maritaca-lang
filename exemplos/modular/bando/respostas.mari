@@ -1,0 +1,11 @@
+module bando.respostas
+
+import bando.sinais as Sinais
+
+fun contato(texto: Texto) -> Texto = "Heard: " ++ texto
+
+export fun mensagem(sinal: Sinais.Sinal) -> Texto =
+  escolha sinal
+    Sinais.Contato(texto) -> contato(texto)
+    Sinais.Alarme        -> "Back to the perch!"
+    Sinais.Silencio      -> "..."
